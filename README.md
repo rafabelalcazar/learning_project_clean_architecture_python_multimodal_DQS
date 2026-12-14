@@ -12,6 +12,10 @@ El proyecto cuenta con dos modos de interacción:
 
 Antes de ejecutar el proyecto, asegúrate de tener instalado **Python 3.10+** y un gestor de paquetes (`pip`).
 
+> [!NOTE]
+> **Versión de Python usada en el entorno virtual (`venv`): Python 3.14.4** (creado con `py -3.14 -m venv venv`).
+> No uses Python 3.15 por ahora: `scikit-image` no publica wheel estable para 3.15 y en Windows intenta compilarse desde el código fuente (requiere un compilador de C). Con 3.14 todas las dependencias se instalan con versiones estables (p. ej. `scikit-image 0.26.0`).
+
 Las dependencias principales se encuentran especificadas en [requirements.txt](requirements.txt) e incluyen:
 *   **pandas** y **openpyxl**: Para análisis de datos estructurados e importaciones/exportaciones de CSV y Excel.
 *   **Pillow**: Para la lectura y evaluación de propiedades de archivos de imagen (resolución, canales, formato).
