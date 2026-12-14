@@ -53,6 +53,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const importThresholdsInput = document.getElementById('import-thresholds-input');
     const thresholdIoStatus = document.getElementById('threshold-io-status');
     const btnExportReport = document.getElementById('btn-export-report');
+    const btnExportMetricsCsv = document.getElementById('btn-export-metrics-csv');
 
     let eventSource = null;
     let allResults = [];
@@ -1099,6 +1100,68 @@ ${buildTableReportHtml()}
             btnExportReport.disabled = false;
             btnExportReport.textContent = originalLabel;
         }
+    });
+
+    // ===== Metrics CSV export =====
+    // Exports the rows shown in the Metrics Table (same modality filter, search and
+    // sort) with the table's columns, plus the threshold evaluation. Numbers keep
+    // full precision so the CSV can be reanalyzed elsewhere.
+    function toCsvField(value) {
+        if (value === undefined || value === null) return '';
+        let text;
+        if (Array.isArray(value)) {
+            text = value.join('; ');
+        } else if (typeof value === 'number' || typeof value === 'boolean') {
+            text = String(value);
+        } else {
+            text = String(value);
+            // Values like file names come from scanned files: keep spreadsheet apps
+            // from interpreting them as formulas.
+            if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+        }
+        return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+    }
+
+    function buildMetricsCsv() {
+        const rows = getFilteredTableRows();
+        const dataColumns = getTableColumns(rows.length ? rows : allResults);
+        const fileNameIdx = dataColumns.indexOf('file_name');
+        const header = fileNameIdx >= 0
+            ? [...dataColumns.slice(0, fileNameIdx + 1), 'quality', 'threshold_violations', ...dataColumns.slice(fileNameIdx + 1)]
+            : ['quality', 'threshold_violations', ...dataColumns];
+
+        const lines = [header.map(toCsvField).join(',')];
+        rows.forEach(row => {
+            const result = evaluateThresholds(row);
+            const line = header.map(col => {
+                if (col === 'quality') return toCsvField(result === null ? '' : (result.pass ? 'pass' : 'fail'));
+                if (col === 'threshold_violations') return toCsvField(result ? result.violations : '');
+                return toCsvField(row[col]);
+            });
+            lines.push(line.join(','));
+        });
+
+        // BOM so Excel detects UTF-8 (accented file names)
+        return '﻿' + lines.join('\r\n') + '\r\n';
+    }
+
+    btnExportMetricsCsv.addEventListener('click', () => {
+        const rows = getFilteredTableRows();
+        if (rows.length === 0) {
+            setIoStatus('No rows to export with the current table filters.');
+            return;
+        }
+        const blob = new Blob([buildMetricsCsv()], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        const timestamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+        link.href = url;
+        link.download = `dqa-metrics-${timestamp}.csv`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        setIoStatus(`Metrics CSV exported (${rows.length} rows).`);
     });
 
     // Rebuilds the threshold config from scratch using the current report's
